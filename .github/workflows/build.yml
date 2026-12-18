@@ -1,0 +1,44 @@
+name: Build SyanpseTool
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Unzip project
+        run: |
+          cat SyanpseTool.zip.part-* > SyanpseTool.zip
+          unzip -q SyanpseTool.zip
+          chmod +x SyanpseTool/gradlew
+
+      - name: Install SDK, NDK, CMake
+        run: |
+          SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+          yes | $SDKM --licenses > /dev/null || true
+          $SDKM "platforms;android-30" "build-tools;30.0.3" "ndk;25.2.9519653" "cmake;3.22.1"
+
+      - name: Build
+        working-directory: SyanpseTool
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Collect output
+        run: |
+          mkdir -p result/arm64-v8a
+          cp SyanpseTool/app/build/outputs/apk/debug/app-debug.apk result/SyanpseTool.apk
+          cp SyanpseTool/out/debug/arm64-v8a/libSyanpseTool.so result/arm64-v8a/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SyanpseTool-build
+          path: result/
+          if-no-files-found: warn
